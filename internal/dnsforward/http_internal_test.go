@@ -897,3 +897,57 @@ func TestServer_HandleUpstreamDNSSources_RefreshPartialSuccess(t *testing.T) {
 	_, statErr := os.Stat(sources[0].path(srv.upstreamSources.dataDir))
 	assert.NoError(t, statErr)
 }
+
+func TestServer_HandleUpstreamDNSSources_RefreshAllFailuresSucceed(t *testing.T) {
+	ctx := testutil.ContextWithTimeout(t, testTimeout)
+	tmpDir := t.TempDir()
+	srcPath := filepath.Join(tmpDir, "upstreams.txt")
+	require.NoError(t, os.WriteFile(srcPath, []byte("[/example.org/]1.1.1.1\n"), 0o644))
+
+	// Seed the local cache so the source loads at startup.
+	dataDir := filepath.Join(tmpDir, "data")
+	cacheDir := filepath.Join(dataDir, upstreamSourcesCacheDir)
+	require.NoError(t, os.MkdirAll(cacheDir, 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(cacheDir, "1.txt"), []byte("[/example.org/]1.1.1.1\n"), 0o644))
+
+	srv := createTestServer(t, &filtering.Config{
+		FilteringEnabled: true,
+		BlockingMode:     filtering.BlockingModeDefault,
+		DataDir:          dataDir,
+		SafeFSPatterns:   []string{filepath.Join(tmpDir, "*")},
+	}, ServerConfig{
+		Config: Config{
+			UpstreamDNS:  []string{"114.114.114.114:53"},
+			UpstreamMode: proxy.UpstreamModeLoadBalance,
+			UpstreamDNSSources: []UpstreamDNSSourceYAML{{
+				Enabled:           true,
+				URL:               srcPath,
+				Name:              "source",
+				UpstreamDNSSource: UpstreamDNSSource{ID: 1},
+			}},
+			EDNSClientSubnet: &EDNSClientSubnet{},
+			ClientsContainer: EmptyClientsContainer{},
+		},
+		TLSConf:        &TLSConfig{},
+		ConfModifier:   agh.EmptyConfigModifier{},
+		ServePlainDNS:  true,
+		UDPListenAddrs: []*net.UDPAddr{},
+		TCPListenAddrs: []*net.TCPAddr{},
+	}, testTLSManager)
+
+	// Make the only source fail validation, like a filter list that cannot be
+	// downloaded.
+	require.NoError(t, os.WriteFile(srcPath, []byte("udp://://bad\n"), 0o644))
+
+	w := httptest.NewRecorder()
+	r := httptest.NewRequest(http.MethodPost, "/control/upstream_dns_sources/refresh", nil)
+	srv.handleUpstreamSourcesRefresh(w, r.WithContext(ctx))
+
+	require.Equal(t, http.StatusOK, w.Code)
+
+	var body struct {
+		Updated int `json:"updated"`
+	}
+	require.NoError(t, json.NewDecoder(w.Body).Decode(&body))
+	assert.Zero(t, body.Updated)
+}

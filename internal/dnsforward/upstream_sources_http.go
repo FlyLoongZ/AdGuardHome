@@ -462,15 +462,9 @@ func (s *Server) refreshUpstreamSources(ctx context.Context, force bool) (stage 
 	defer s.upstreamSourcesMu.Unlock()
 
 	if refreshed == 0 {
-		if len(warnings) > 0 {
-			for _, p := range preparedByID {
-				if p.tmpPath != "" {
-					_ = os.Remove(p.tmpPath)
-				}
-			}
-
-			return stage, errors.Join(warnings...)
-		}
+		// Keep the refresh successful even when every source fails, like
+		// filter list updates: the caller logs the warnings.
+		stage.warnings = warnings
 
 		return stage, nil
 	}
