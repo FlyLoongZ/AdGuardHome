@@ -9,6 +9,4 @@ export interface UpstreamDnsSource {
     enabled?: boolean;
     rules_count?: number;
     last_updated?: string;
-    /** Last non-fatal load or refresh error for this source, if any. Present when an enabled source failed to download or its cache is missing and rules were skipped. */
-    last_error?: string;
 }
