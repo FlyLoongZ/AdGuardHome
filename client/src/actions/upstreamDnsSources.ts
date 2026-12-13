@@ -33,7 +33,6 @@ type UpstreamDnsSource = {
     enabled: boolean;
     rulesCount: number;
     lastUpdated: string;
-    lastError?: string;
 };
 
 const normalizeUpstreamDnsSources = (sources: any[] = []) =>
@@ -43,7 +42,6 @@ const normalizeUpstreamDnsSources = (sources: any[] = []) =>
             url,
             enabled,
             last_updated: lastUpdated,
-            last_error: lastError = '',
             name = 'Default name',
             rules_count: rulesCount = 0,
         } = source;
@@ -53,7 +51,6 @@ const normalizeUpstreamDnsSources = (sources: any[] = []) =>
             url,
             enabled,
             lastUpdated,
-            lastError,
             name,
             rulesCount,
         };
@@ -181,4 +178,3 @@ export const refreshUpstreamDnsSources = () => async (dispatch: any) => {
         dispatch(refreshUpstreamDnsSourcesFailure());
     }
 };
-

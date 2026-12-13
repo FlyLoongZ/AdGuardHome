@@ -14,7 +14,6 @@ type SourceRow = {
     enabled: boolean;
     rulesCount: number;
     lastUpdated: string;
-    lastError?: string;
 };
 
 type TableProps = {
@@ -70,11 +69,6 @@ const Table = ({
             Cell: ({ original }: any) => (
                 <div className="logs__row logs__text">
                     <div>{original.name}</div>
-                    {original.lastError ? (
-                        <div className="text-danger text-break mt-1" title={original.lastError}>
-                            {original.lastError}
-                        </div>
-                    ) : null}
                 </div>
             ),
         },
