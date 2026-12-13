@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/AdguardTeam/AdGuardHome/internal/aghnet"
 	"github.com/AdguardTeam/AdGuardHome/internal/configmgr"
 	"github.com/AdguardTeam/AdGuardHome/internal/dhcpsvc"
 	"github.com/AdguardTeam/golibs/logutil/slogutil"
@@ -72,17 +73,19 @@ type Interface interface {
 
 	// MacByIP returns the MAC address of a client with ip.  It returns nil if
 	// there is no such client, due to an assumption that a DHCP client must
-	// always have a HardwareAddr.
+	// always have a HardwareAddr.  Expired dynamic leases are ignored.
 	MACByIP(ip netip.Addr) (mac net.HardwareAddr)
 
 	// HostByIP returns the hostname of the DHCP client with the given IP
 	// address.  The address will be netip.Addr{} if there is no such client,
 	// due to an assumption that a DHCP client must always have an IP address.
+	// Expired dynamic leases are ignored.
 	HostByIP(ip netip.Addr) (host string)
 
 	// IPByHost returns the IP address of the DHCP client with the given
 	// hostname.  The address will be netip.Addr{} if there is no such client,
 	// due to an assumption that a DHCP client must always have an IP address.
+	// Expired dynamic leases are ignored.
 	IPByHost(host string) (ip netip.Addr)
 
 	// WriteDiskConfig writes the configuration to dc, dc must not be nil.
@@ -139,14 +142,8 @@ func Create(ctx context.Context, conf *ServerConfig) (s *server, err error) {
 	s.conf.Conf6 = conf.Conf6
 
 	if s.conf.Enabled && !v4Enabled && !v6Enabled {
-		return nil, fmt.Errorf("neither dhcpv4 nor dhcpv6 srv is configured")
-	}
-
-	// Migrate leases db if needed.
-	err = migrateDB(conf)
-	if err != nil {
-		// Don't wrap the error since it's informative enough as is.
-		return nil, err
+		// TODO(f.setrakov): Return error in this case.
+		conf.Logger.WarnContext(ctx, "neither dhcpv4 nor dhcpv6 srv is configured")
 	}
 
 	// Don't delay database loading until the DHCP server is started,
@@ -185,7 +182,20 @@ func (s *server) setServers(
 	v6conf.Logger = s.conf.Logger.With("ip_version", "6")
 	v6conf.InterfaceName = s.conf.InterfaceName
 	v6conf.notify = s.onNotify
-	v6conf.Enabled = s.conf.Enabled && v6conf.RangeStart.IsValid()
+
+	rangeStart := v6conf.RangeStart
+	isIPv6 := aghnet.IsIPv6(rangeStart)
+	v6conf.Enabled = s.conf.Enabled && isIPv6
+
+	// TODO(f.setrakov): Remove once range start is validated properly in
+	// [configmgr].
+	if s.conf.Enabled && rangeStart.IsValid() && !isIPv6 {
+		s.conf.Logger.DebugContext(
+			ctx,
+			"given range start is not a valid ipv6; disabling dhcpv6",
+			"range_start", rangeStart,
+		)
+	}
 
 	s.srv6, err = newV6Server(v6conf)
 	if err != nil {

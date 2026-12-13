@@ -1,14 +1,12 @@
 import { createEffect } from 'solid-js';
-import { createForm, required, setError, setValue } from '@modular-forms/solid';
+import { createForm, setError, setValue } from '@modular-forms/solid';
 import { Input } from 'panel/common/controls/Input';
 import { Button } from 'panel/common/ui/Button';
 import { HTML_PAGES } from 'panel/helpers/constants';
 import intl from 'panel/common/intl';
-import { useIsDesktop } from 'panel/hooks/useMediaQuery';
-import { useIsDarkTheme } from 'panel/hooks/useTheme';
-
 import theme from 'panel/lib/theme';
 import { PasswordInput } from 'panel/common/controls/Input/PasswordInput';
+import { validateRequiredValue } from 'panel/helpers/validators';
 import { loginState } from 'panel/stores/login';
 
 export type LoginFormValues = {
@@ -25,13 +23,6 @@ export const Form = (props: Props) => {
         validateOn: 'input',
     });
 
-    const isDesktop = useIsDesktop();
-    const isDarkTheme = useIsDarkTheme();
-
-    // The light-theme card shares the page background, so filling the fields
-    // with the card surface only reads as a card in the dark theme.
-    const fieldOnCard = () => isDesktop() && isDarkTheme();
-
     createEffect(() => {
         if (loginState.error) {
             setError(loginForm, 'password', intl.getMessage('password_login_error'));
@@ -45,10 +36,7 @@ export const Form = (props: Props) => {
     return (
         <Form onSubmit={handleSubmit}>
             <div class={theme.auth.group}>
-                <Field
-                    name="username"
-                    validate={[required(intl.getMessage('form_error_required'))]}
-                >
+                <Field name="username" validate={validateRequiredValue}>
                     {(field, fieldProps) => (
                         <Input
                             {...fieldProps}
@@ -61,17 +49,13 @@ export const Form = (props: Props) => {
                             autocomplete="username"
                             autocapitalize="none"
                             size="large"
-                            onCard={fieldOnCard()}
                         />
                     )}
                 </Field>
             </div>
 
             <div class={theme.auth.group}>
-                <Field
-                    name="password"
-                    validate={[required(intl.getMessage('form_error_required'))]}
-                >
+                <Field name="password" validate={validateRequiredValue}>
                     {(field, fieldProps) => (
                         <PasswordInput
                             {...fieldProps}
@@ -83,7 +67,6 @@ export const Form = (props: Props) => {
                             autocomplete="current-password"
                             onChange={(value: string) => setValue(loginForm, 'password', value)}
                             size="large"
-                            onCard={fieldOnCard()}
                         />
                     )}
                 </Field>

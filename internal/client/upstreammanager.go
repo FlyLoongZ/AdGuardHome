@@ -14,6 +14,7 @@ import (
 	"github.com/AdguardTeam/golibs/logutil/slogutil"
 	"github.com/AdguardTeam/golibs/stringutil"
 	"github.com/AdguardTeam/golibs/timeutil"
+	"github.com/c2h5oh/datasize"
 )
 
 // CommonUpstreamConfig contains common settings for custom client upstream
@@ -185,7 +186,7 @@ func (m *upstreamManager) buildCustomUpstreamConfig(
 	return proxy.NewCustomUpstreamConfig(
 		upsConf,
 		cacheEnabled,
-		int(cacheSize),
+		datasize.ByteSize(cacheSize),
 		commonConf.EDNSClientSubnetEnabled,
 	), newSpecificUpstreamMatcher(upsConf)
 }
