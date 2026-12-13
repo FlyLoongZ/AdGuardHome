@@ -56,24 +56,23 @@ export const DnsRoutingTable = (props: Props) => {
 
     const columns = createMemo<TableColumn<UpstreamDnsSource>[]>(() => [
         {
-            key: 'enabled',
+            key: 'name',
             header: {
-                text: '',
+                text: intl.getMessage('name_label'),
                 className: s.headerCell,
             },
-            accessor: 'enabled',
-            sortable: false,
-            width: 64,
-            className: s.cellNameToggleOuter,
-            render: (_value: boolean, row: UpstreamDnsSource) => {
-                const { name, url, enabled } = row;
+            accessor: 'name',
+            sortable: true,
+            render: (value: string, row: UpstreamDnsSource) => {
+                const { url, enabled } = row;
+                // The source URL identifies the row: names are not unique.
                 const id = `dns_routing_${url}`;
 
                 return (
                     <div class={theme.table.cell}>
-                        <span class={s.cellNameLabel}>{name}</span>
+                        <div class={cn(theme.table.cellValueText, s.domainCellValue)}>
+                            <span class={theme.common.twoRowsOverflow}>{value}</span>
 
-                        <div class={s.cellValueToggle}>
                             <Switch
                                 id={id}
                                 checked={enabled}
@@ -84,33 +83,6 @@ export const DnsRoutingTable = (props: Props) => {
                     </div>
                 );
             },
-        },
-        {
-            key: 'name',
-            header: {
-                text: intl.getMessage('name_label'),
-                className: s.headerCell,
-            },
-            accessor: 'name',
-            sortable: true,
-            className: s.nameDesktopOnly,
-            render: (value: string, row: UpstreamDnsSource) => (
-                <div class={theme.table.cell}>
-                    <span class={theme.table.cellLabel}>{intl.getMessage('name_label')}</span>
-
-                    <div class={theme.table.cellValueText}>
-                        <span class={theme.common.textOverflow}>{value}</span>
-                        {row.lastError ? (
-                            <span
-                                class={cn(theme.common.textOverflow, s.errorText)}
-                                title={row.lastError}
-                            >
-                                {row.lastError}
-                            </span>
-                        ) : null}
-                    </div>
-                </div>
-            ),
         },
         {
             key: 'url',
@@ -200,7 +172,6 @@ export const DnsRoutingTable = (props: Props) => {
             },
             accessor: 'url',
             sortable: false,
-            width: 80,
             render: (_value: string, row: UpstreamDnsSource) => (
                 <div class={theme.table.cell}>
                     <div class={theme.table.cellValue}>
@@ -263,7 +234,6 @@ export const DnsRoutingTable = (props: Props) => {
 
             <Table<UpstreamDnsSource>
                 data={sortedSources()}
-                class={s.table}
                 columns={columns()}
                 emptyTable={emptyTableContent()}
                 pageSize={pageSize()}

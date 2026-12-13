@@ -19,7 +19,6 @@ export type UpstreamDnsSource = {
     enabled: boolean;
     rulesCount: number;
     lastUpdated: string;
-    lastError?: string;
 };
 
 type UpstreamDnsSourcesState = {
@@ -49,7 +48,6 @@ const normalizeUpstreamDnsSources = (sources: any[] = []): UpstreamDnsSource[] =
             url,
             enabled,
             last_updated: lastUpdated,
-            last_error: lastError = '',
             name = 'Default name',
             rules_count: rulesCount = 0,
         } = source;
@@ -59,7 +57,6 @@ const normalizeUpstreamDnsSources = (sources: any[] = []): UpstreamDnsSource[] =
             url,
             enabled,
             lastUpdated,
-            lastError,
             name,
             rulesCount,
         };
