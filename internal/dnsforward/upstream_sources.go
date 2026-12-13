@@ -54,11 +54,7 @@ type UpstreamDNSSourceYAML struct {
 	Name        string    `yaml:"name"`
 	RulesCount  int       `yaml:"-"`
 	LastUpdated time.Time `yaml:"-"`
-	// LastError is the last non-fatal load/refresh error for this source.  It
-	// is exposed via the status API so operators can see when an enabled
-	// source failed to load without scanning logs.
-	LastError string `yaml:"-"`
-	checksum  uint64
+	checksum    uint64
 
 	UpstreamDNSSource `yaml:",inline"`
 }
@@ -100,7 +96,6 @@ func (s *UpstreamDNSSourceYAML) ensureName(title string) {
 func (s *UpstreamDNSSourceYAML) clear() {
 	s.RulesCount = 0
 	s.LastUpdated = time.Time{}
-	s.LastError = ""
 	s.checksum = 0
 }
 
@@ -183,7 +178,6 @@ func newSourceManager(conf *ServerConfig, l *slog.Logger, f *filtering.DNSFilter
 
 			err := sm.loadMetadata(src)
 			if err != nil {
-				src.LastError = err.Error()
 				l.Warn("loading upstream source cache metadata", "url", src.URL, slogutil.KeyError, err)
 			} else if src.LastUpdated.IsZero() {
 				l.Debug("no cached metadata for upstream source, will fetch on next refresh", "url", src.URL)
@@ -406,7 +400,6 @@ func (m *sourceManager) commit(src *UpstreamDNSSourceYAML, p sourcePrepared) (re
 			src.RulesCount = p.count
 			src.checksum = p.checksum
 			src.LastUpdated = p.lastUpdated
-			src.LastError = ""
 
 			return rec, false, nil
 		}
@@ -450,7 +443,6 @@ func (m *sourceManager) commit(src *UpstreamDNSSourceYAML, p sourcePrepared) (re
 	src.RulesCount = p.count
 	src.checksum = p.checksum
 	src.LastUpdated = p.lastUpdated
-	src.LastError = ""
 
 	return rec, true, nil
 }
@@ -686,7 +678,6 @@ func (m *sourceManager) stageAddPrepared(src UpstreamDNSSourceYAML, p sourcePrep
 	src.RulesCount = p.count
 	src.checksum = p.checksum
 	src.LastUpdated = p.lastUpdated
-	src.LastError = ""
 
 	staged = append(staged, src)
 	prepared[len(staged)-1] = p
@@ -721,13 +712,13 @@ func (m *sourceManager) stageRemove(srcURL string) (res sourceStageResult, err e
 
 // setPlan describes a source update after inspecting the current state.
 type setPlan struct {
-	oldURL           string
-	data             UpstreamDNSSourceYAML
-	current          UpstreamDNSSourceYAML
-	needsPrepare     bool
-	metadataChanged  bool
-	semanticChanged  bool
-	prevEnabled      bool
+	oldURL          string
+	data            UpstreamDNSSourceYAML
+	current         UpstreamDNSSourceYAML
+	needsPrepare    bool
+	metadataChanged bool
+	semanticChanged bool
+	prevEnabled     bool
 }
 
 // planSet inspects the current source list and returns whether a download is
@@ -832,7 +823,6 @@ func (m *sourceManager) stageSetPrepared(plan setPlan, prepared sourcePrepared) 
 		src.RulesCount = prepared.count
 		src.checksum = prepared.checksum
 		src.LastUpdated = prepared.lastUpdated
-		src.LastError = ""
 		preparedList[idx] = prepared
 	}
 
@@ -895,7 +885,6 @@ func (m *sourceManager) stageRefreshPrepared(
 		// shared filters_update_interval expiry works even when content is
 		// unchanged, matching filtering-rule list behaviour.
 		src.LastUpdated = p.lastUpdated
-		src.LastError = ""
 		prepared[i] = p
 
 		if wasUpdated {

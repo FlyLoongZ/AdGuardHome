@@ -23,16 +23,14 @@ type upstreamSourceJSON struct {
 	Enabled     bool   `json:"enabled"`
 	RulesCount  uint64 `json:"rules_count"`
 	LastUpdated string `json:"last_updated,omitempty"`
-	LastError   string `json:"last_error,omitempty"`
 }
 
 func sourceToJSON(src UpstreamDNSSourceYAML) (sj upstreamSourceJSON) {
 	sj = upstreamSourceJSON{
-		ID:        src.ID,
-		URL:       src.URL,
-		Name:      src.Name,
-		Enabled:   src.Enabled,
-		LastError: src.LastError,
+		ID:      src.ID,
+		URL:     src.URL,
+		Name:    src.Name,
+		Enabled: src.Enabled,
 	}
 
 	if src.RulesCount > 0 {
@@ -438,9 +436,6 @@ func (s *Server) refreshUpstreamSources(ctx context.Context, force bool) (stage 
 
 	preparedByID := map[uint64]sourcePrepared{}
 	warnings := []error{}
-	// failedByID records per-source prepare failures so they can be written
-	// back to LastError under the write lock.
-	failedByID := map[uint64]string{}
 	refreshed := 0
 
 	for _, src := range snapshot {
@@ -452,7 +447,6 @@ func (s *Server) refreshUpstreamSources(ctx context.Context, force bool) (stage 
 		if prepErr != nil {
 			warn := fmt.Errorf("preparing source %q: %w", src.URL, prepErr)
 			warnings = append(warnings, warn)
-			failedByID[src.ID] = prepErr.Error()
 
 			continue
 		}
@@ -466,15 +460,6 @@ func (s *Server) refreshUpstreamSources(ctx context.Context, force bool) (stage 
 
 	s.upstreamSourcesMu.Lock()
 	defer s.upstreamSourcesMu.Unlock()
-
-	// Persist prepare failures on the live source list even when no successful
-	// prepare remains to apply.
-	for i := range s.conf.UpstreamDNSSources {
-		src := &s.conf.UpstreamDNSSources[i]
-		if msg, ok := failedByID[src.ID]; ok {
-			src.LastError = msg
-		}
-	}
 
 	if refreshed == 0 {
 		if len(warnings) > 0 {

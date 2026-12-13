@@ -625,7 +625,7 @@ func TestNewSourceManager_MigratesLegacyCache(t *testing.T) {
 	require.Equal(t, 2, conf.UpstreamDNSSources[0].RulesCount)
 }
 
-func TestLoadUpstreams_MissingCacheSetsLastError(t *testing.T) {
+func TestLoadUpstreams_MissingCacheSkipsSource(t *testing.T) {
 	dataDir := t.TempDir()
 	conf := &ServerConfig{
 		Config: Config{
@@ -642,7 +642,7 @@ func TestLoadUpstreams_MissingCacheSetsLastError(t *testing.T) {
 	upstreams, err := conf.loadUpstreams(ctx, testLogger, dataDir)
 	require.NoError(t, err)
 	assert.Equal(t, []string{"8.8.8.8"}, upstreams)
-	require.Contains(t, conf.UpstreamDNSSources[0].LastError, "cache does not exist")
+	assert.Zero(t, conf.UpstreamDNSSources[0].RulesCount)
 }
 
 func TestSourceManager_Prepare_RejectsOversizedSource(t *testing.T) {
